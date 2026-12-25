@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "ShopSave": {
+      "title": "ShopSave",
+      "description": "Cloud-saved game progress for a player's Bos Rental PS shop.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "shopName": { "type": "string", "description": "Custom name of the PS rental shop." },
+        "cash": { "type": "integer", "description": "Current shop cash balance in Rupiah." },
+        "totalRevenue": { "type": "integer", "description": "Cumulative lifetime revenue in Rupiah." },
+        "day": { "type": "integer", "description": "Current in-game business day counter." },
+        "reputation": { "type": "integer", "description": "Shop reputation score (0 to 500)." },
+        "totalCustomersServed": { "type": "integer", "description": "Total customers served across all days." },
+        "highScoreRevenue": { "type": "integer", "description": "Highest single-day revenue achieved." },
+        "activeBoothCount": { "type": "integer", "description": "Number of unlocked rental booths (2 to 8)." },
+        "boothsData": { "type": "string", "description": "Serialized booth configurations and upgrades (compact string format <= 16000 chars)." },
+        "inventoryData": { "type": "string", "description": "Serialized snack stocks, spare consoles, and shop upgrades (<= 8000 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "shopName",
+        "cash",
+        "totalRevenue",
+        "day",
+        "reputation",
+        "totalCustomersServed",
+        "highScoreRevenue",
+        "activeBoothCount",
+        "boothsData",
+        "inventoryData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyLog": {
+      "title": "DailyLog",
+      "description": "End-of-day financial summary record for a player's Bos Rental PS shop.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "dayNumber": { "type": "integer", "description": "In-game business day number." },
+        "revenue": { "type": "integer", "description": "Gross revenue collected on this day in Rupiah." },
+        "expense": { "type": "integer", "description": "Electricity and maintenance expense for the day." },
+        "netProfit": { "type": "integer", "description": "Revenue minus expenses for the day." },
+        "customersServed": { "type": "integer", "description": "Number of customers served on this day." },
+        "highlight": { "type": "string", "description": "Short Indonesian summary note of the day." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "dayNumber",
+        "revenue",
+        "expense",
+        "netProfit",
+        "customersServed",
+        "highlight",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/ShopSave" },
+      "description": "Per-user saved Bos Rental PS shop progress."
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/DailyLog" },
+      "description": "Daily financial history logs owned by the user."
+    }
+  }
+}

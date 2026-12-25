@@ -1,0 +1,151 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidShopSave(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.shopName is string &&
+             data.shopName.size() >= 2 &&
+             data.shopName.size() <= 40 &&
+             data.cash is int &&
+             data.cash >= 0 &&
+             data.cash <= 999999999 &&
+             data.totalRevenue is int &&
+             data.totalRevenue >= 0 &&
+             data.totalRevenue <= 9999999999 &&
+             data.day is int &&
+             data.day >= 1 &&
+             data.day <= 99999 &&
+             data.reputation is int &&
+             data.reputation >= 0 &&
+             data.reputation <= 500 &&
+             data.totalCustomersServed is int &&
+             data.totalCustomersServed >= 0 &&
+             data.totalCustomersServed <= 9999999 &&
+             data.highScoreRevenue is int &&
+             data.highScoreRevenue >= 0 &&
+             data.highScoreRevenue <= 999999999 &&
+             data.activeBoothCount is int &&
+             data.activeBoothCount >= 1 &&
+             data.activeBoothCount <= 8 &&
+             data.boothsData is string &&
+             data.boothsData.size() >= 2 &&
+             data.boothsData.size() <= 16000 &&
+             data.inventoryData is string &&
+             data.inventoryData.size() >= 2 &&
+             data.inventoryData.size() <= 8000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidDailyLog(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.dayNumber is int &&
+             data.dayNumber >= 1 &&
+             data.dayNumber <= 99999 &&
+             data.revenue is int &&
+             data.revenue >= 0 &&
+             data.revenue <= 999999999 &&
+             data.expense is int &&
+             data.expense >= 0 &&
+             data.expense <= 999999999 &&
+             data.netProfit is int &&
+             data.netProfit >= -999999999 &&
+             data.netProfit <= 999999999 &&
+             data.customersServed is int &&
+             data.customersServed >= 0 &&
+             data.customersServed <= 9999 &&
+             data.highlight is string &&
+             data.highlight.size() >= 1 &&
+             data.highlight.size() <= 160 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    // Per-user shop save document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'shopName', 'cash', 'totalRevenue', 'day',
+                         'reputation', 'totalCustomersServed', 'highScoreRevenue',
+                         'activeBoothCount', 'boothsData', 'inventoryData',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'shopName', 'cash', 'totalRevenue', 'day',
+                         'reputation', 'totalCustomersServed', 'highScoreRevenue',
+                         'activeBoothCount', 'boothsData', 'inventoryData',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidShopSave(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidShopSave(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'shopName', 'cash', 'totalRevenue', 'day',
+                         'reputation', 'totalCustomersServed', 'highScoreRevenue',
+                         'activeBoothCount', 'boothsData', 'inventoryData',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Daily financial logs subcollection scoped by owner UID wildcard
+      match /logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dayNumber', 'revenue', 'expense',
+                           'netProfit', 'customersServed', 'highlight', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dayNumber', 'revenue', 'expense',
+                           'netProfit', 'customersServed', 'highlight', 'createdAt'
+                         ]) &&
+                         isValidDailyLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+    }
+  }
+}
